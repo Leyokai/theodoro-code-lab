@@ -1,0 +1,21 @@
+{
+  "name": "Theodoro Code Lab",
+  "short_name": "Code Lab",
+  "description": "Laboratório portátil de programação educacional offline para BASIC, Python, JavaScript, Java, C e C++.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
+  "lang": "pt-BR",
+  "categories": ["education", "developer", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

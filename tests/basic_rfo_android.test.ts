@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { cleanBookPastedCode } from '../src/components/LearningLab';
+import { THEODORO_CAVERNA_CORRIGIDA_BAS } from '../src/data/curriculum';
 import { runBasicCode } from '../src/engines/basic/basicEngine';
 import {
   createDefaultDeviceLiveState,
@@ -241,5 +243,32 @@ describe('RFO BASIC! (Android) + PC Hybrid Engine — Suite Completa Parte 1', (
     expect(resHybrid.stdout.trim()).toBe('SOMA=42');
     expect(resClassic.status).toBe('ok');
     expect(resClassic.stdout.trim()).toBe('SOMA=42');
+  });
+
+  it('executa o jogo A Caverna do Tesouro (do Theodoro) somando pontos corretamente nos 3 finais', async () => {
+    const winHarness = makeDeviceHarness({ stdin: ['Theodoro', '2', '2', '2'] });
+    const winRes = await runBasicCode(THEODORO_CAVERNA_CORRIGIDA_BAS, winHarness.callbacks, {}, 'hybrid');
+    expect(winRes.status).toBe('ok');
+    expect(winRes.stdout).toContain('Herói: Theodoro');
+    expect(winRes.stdout).toContain('50');
+    expect(winRes.stdout).toContain('MESTRE SUPREMO');
+
+    const trapHarness = makeDeviceHarness({ stdin: ['Theodoro', '1', '1', '1'] });
+    const trapRes = await runBasicCode(THEODORO_CAVERNA_CORRIGIDA_BAS, trapHarness.callbacks, {}, 'hybrid');
+    expect(trapRes.status).toBe('ok');
+    expect(trapRes.stdout).toContain('-5');
+    expect(trapRes.stdout).toContain('Tente de novo');
+  });
+
+  it('cleanBookPastedCode normaliza aspas curvas e pontinhos de indentacao Python do site do livro', () => {
+    const pySample = 'for x in range(3):\n..print(“Ola”)';
+    const pyClean = cleanBookPastedCode(pySample);
+    expect(pyClean.detectedLanguage).toBe('python');
+    expect(pyClean.code).toContain('    print("Ola")');
+
+    const basSample = 'tts.init\ntts.speak “Pedro”\ntts.stop';
+    const basClean = cleanBookPastedCode(basSample);
+    expect(basClean.detectedLanguage).toBe('basic');
+    expect(basClean.code).toContain('tts.speak "Pedro"');
   });
 });

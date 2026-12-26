@@ -1,3 +1,4 @@
+import { THEODORO_CAVERNA_CORRIGIDA_BAS } from '../data/curriculum';
 import { LANGUAGES, detectLanguageFromFileName } from '../data/languages';
 import type {
   ActivityEntry,
@@ -39,6 +40,14 @@ export function createDefaultProjects(now = Date.now()): Project[] {
       folder: '',
       language: 'basic',
       content: LANGUAGES.basic.starterCode,
+      updatedAt: now,
+    },
+    {
+      id: 'file_theodoro_caverna',
+      name: 'caverna_do_tesouro.bas',
+      folder: 'jogos',
+      language: 'basic',
+      content: THEODORO_CAVERNA_CORRIGIDA_BAS,
       updatedAt: now,
     },
     {
@@ -131,7 +140,7 @@ NEXT i
       description: 'Projeto poliglota pronto com programas executaveis em BASIC, Python, JavaScript, Java, C e C++.',
       primaryLanguage: 'python',
       files: polyglotFiles,
-      folders: ['java', 'sistemas'],
+      folders: ['jogos', 'java', 'sistemas'],
       createdAt: now,
       updatedAt: now,
     },

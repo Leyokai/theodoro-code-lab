@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-26
+
+### Adicionado
+- **Laboratório de Aprendizagem redesenhado para crianças (8 anos):**
+  - **12 missões progressivas** (dobrando o acervo) com explicações lúdicas e **Mini Glossário Visual de Comandos** em cada lição.
+  - **Modo Anti-Spoiler:** a resposta não aparece mais de cara — cada missão abre com um **código inicial editável** para o aluno completar ou caçar o bug, **dicas progressivas** (1 por vez) e botão de **ver resposta com confirmação amigável**.
+  - **Validação real do código do aluno:** o botão *"Testar Meu Código"* executa o que o próprio estudante escreveu no Web Worker real.
+- **Jogo do Theodoro integrado — *A Caverna do Tesouro*:**
+  - Versão corrigida (bugs da Sala 3 `pontos = -5` / `pontos = +20` corrigidos para `pontos = pontos - 5` / `pontos = pontos + 20`, tratamento de escolhas inválidas e 3 finais) adicionada em `/jogos/caverna_do_tesouro.bas`, em **Jogos & Demos** e como a **Missão Especial #4 (Caça ao Bug)** em todas as 6 linguagens!
+- **Aba "Companheiro do Livro" (respeitando direitos autorais):**
+  - Acesso direto à página oficial dos códigos de *Meu Primeiro Livro de Programação* + **Limpador Inteligente** que converte automaticamente aspas curvas (`“ ”`), transforma pontinhos de indentação Python (`..`) em espaços reais, detecta BASIC vs. Python e abre pronto na IDE.
+- **Suíte de Testes expandida:** **159 / 159 PASS** (`tests/engines.test.ts` + `tests/basic_rfo_android.test.ts` + `tests/workspace.test.ts` + `tests/security.test.ts`).
+
 ## [1.1.0] - 2026-12-26
 
 ### Adicionado

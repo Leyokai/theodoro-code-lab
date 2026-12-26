@@ -86,12 +86,16 @@ export interface LearningLesson {
   id: string;
   title: string;
   level: 'Iniciante' | 'Intermediário' | 'Avançado';
-  category: 'Fundamentos' | 'Lógica' | 'Laços' | 'Funções' | 'Estruturas' | 'Desafios';
+  category: 'Fundamentos' | 'Lógica' | 'Laços' | 'Funções' | 'Estruturas' | 'Desafios' | 'Jogos & Livro';
+  bookTopic?: string;
   summary: string;
   conceptExplanation: string;
+  commandGlossary: Array<{ cmd: string; desc: string }>;
   challengePrompt: string;
+  hints: string[];
   sampleStdin?: string;
   expectedOutputContains?: string[];
+  starterCode: Record<LanguageId, string>;
   solutions: Record<LanguageId, string>;
 }
 

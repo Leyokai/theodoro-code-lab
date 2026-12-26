@@ -1,7 +1,7 @@
 # TEST REPORT — THEODORO CODE LAB
 
-**Data da Execução:** 2026-12-25  
-**Versão Validada:** 1.0.0  
+**Data da Execução:** 2026-12-26  
+**Versão Validada:** 1.1.0  
 **Ambiente:** Windows x64 | Node.js v22.24.0 | Vitest 3.2.7 | Vite 6.4.6 | Python 3.10.11 | OpenJDK 21.0.12 LTS | Navegador Chromium (1280×800 Desktop & 390×844 Mobile)
 
 ---
@@ -11,16 +11,17 @@
 | Categoria de Validação | Executados | PASS | FAIL | BLOCKED | Status Geral |
 |---|---:|---:|---:|---:|---|
 | Matriz 10×6 de Linguagens (Vitest) | 60 | 60 | 0 | 0 | **PASS** |
+| RFO BASIC! Android + Híbrido PC (`tests/basic_rfo_android.test.ts`) | 8 | 8 | 0 | 0 | **PASS** |
 | Curriculo Poliglota (6 lições × 6 linguagens) | 36 | 36 | 0 | 0 | **PASS** |
-| Projetos Demonstrativos (6 linguagens) | 6 | 6 | 0 | 0 | **PASS** |
+| Projetos Demonstrativos (7 demos — incluindo RFO Android+PC) | 7 | 7 | 0 | 0 | **PASS** |
 | Persistência, CRUD, Import/Export e Recuperação | 4 | 4 | 0 | 0 | **PASS** |
 | Segurança, Sandbox, Memória e Flood | 5 | 5 | 0 | 0 | **PASS** |
 | Ponte Local Nativa (`server/local_runner.py` — OpenJDK 21 + CPython 3) | 2 | 2 | 0 | 0 | **PASS** |
 | Build de Produção (`tsc --noEmit` + `vite build`) | 1 | 1 | 0 | 0 | **PASS** |
-| E2E Navegador Real — Desktop (1280×800) & Mobile (390×844) + 6 Web Workers | 11 | 11 | 0 | 0 | **PASS** |
-| Publicação Remota no GitHub (`origin/main` + tag `v1.0.0`) | 1 | 1 | 0 | 0 | **PASS** |
+| E2E Navegador Real — Desktop (1280×800) & Mobile (390×844) + 6 Web Workers + Device Panel (TTS/Canvas/Sensores/GPS/SMS) | 15 | 15 | 0 | 0 | **PASS** |
+| Publicação Remota no GitHub (`origin/main` + tags `v1.0.0`, `v1.1.0`) | 1 | 1 | 0 | 0 | **PASS** |
 
-**Total automatizado Vitest:** **111 / 111 PASS** (duração ~2,0s–2,3s).
+**Total automatizado Vitest:** **120 / 120 PASS** (duração ~2,6s).
 
 ---
 

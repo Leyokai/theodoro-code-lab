@@ -1,12 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dashboard } from './components/Dashboard';
+import type { DeviceUiState } from './components/DevicePanel';
 import { IdeWorkspace } from './components/IdeWorkspace';
 import { LearningLab } from './components/LearningLab';
 import { TopBar } from './components/TopBar';
 import { LEARNING_LESSONS } from './data/curriculum';
 import { LANGUAGE_LIST, LANGUAGES } from './data/languages';
+import {
+  copyToClipboard,
+  initSpeechSynthesis,
+  playTone,
+  speakText,
+  stopSpeechSynthesis,
+  vibrateDevice,
+} from './engines/deviceBridge';
 import { probeLocalBridge } from './engines/localBridge';
 import { ExecutionOrchestrator, type ActiveRunController } from './engines/orchestrator';
+import { createDefaultDeviceLiveState, type DeviceAction } from './engines/types';
 import {
   createFileInProject,
   createFolderInProject,
@@ -26,6 +36,7 @@ import {
 } from './store/workspaceStore';
 import type {
   AppView,
+  BasicDialect,
   BridgeCapabilities,
   ConsoleLine,
   Diagnostic,
@@ -38,6 +49,30 @@ import type {
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+interface ActiveDialogState {
+  title: string;
+  message: string;
+  buttons: string[];
+  resolve: (choiceIndex1Based: number) => void;
+}
+
+function createInitialDeviceUi(): DeviceUiState {
+  return {
+    grActive: false,
+    scene: null,
+    sensorsActive: false,
+    gpsActive: false,
+    kbActive: false,
+    smsActive: false,
+    ttsSpeaking: null,
+    lastTone: null,
+    vibrating: false,
+    clipboardText: null,
+    smsLogs: [],
+    live: createDefaultDeviceLiveState(),
+  };
 }
 
 function triggerDownload(fileName: string, content: string, mime = 'text/plain;charset=utf-8') {
@@ -55,6 +90,7 @@ export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState>(initialLoad.state);
   const [view, setView] = useState<AppView>('dashboard');
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>('offline-browser');
+  const [basicDialect, setBasicDialect] = useState<BasicDialect>('hybrid');
   const [bridge, setBridge] = useState<BridgeCapabilities>({
     available: false,
     url: 'http://127.0.0.1:47821',
@@ -75,6 +111,7 @@ export function App() {
   const [prequeuedStdin, setPrequeuedStdin] = useState('');
   const [lastDurationMs, setLastDurationMs] = useState<number | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
+  const [consoleTabOverride, setConsoleTabOverride] = useState<'terminal' | 'device' | 'history' | null>(null);
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>(() =>
     initialLoad.recoveredFromCorruption
       ? [
@@ -87,6 +124,12 @@ export function App() {
         ]
       : []
   );
+
+  // Device Bridge UI state (RFO BASIC! Android + PC virtual hardware)
+  const [device, setDevice] = useState<DeviceUiState>(createInitialDeviceUi);
+  const [popupToast, setPopupToast] = useState<string | null>(null);
+  const [activeDialog, setActiveDialog] = useState<ActiveDialogState | null>(null);
+  const popupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // New Project Modal
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
@@ -133,9 +176,34 @@ export function App() {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      stopSpeechSynthesis();
       orchestratorRef.current?.dispose();
     };
   }, []);
+
+  // Capture physical keyboard keys when a running program uses KB.SHOW / INKEY$
+  useEffect(() => {
+    if (!isRunning || !device.kbActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('.cm-editor'))
+      ) {
+        return;
+      }
+      if (e.key.length === 1) {
+        e.preventDefault();
+        activeRunRef.current?.syncDeviceState({ pushKey: e.key });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isRunning, device.kbActive]);
 
   const activeProject: Project =
     workspace.projects.find((p) => p.id === workspace.activeProjectId) ?? workspace.projects[0];
@@ -146,13 +214,180 @@ export function App() {
     .filter((f): f is ProjectFile => Boolean(f));
   const effectiveOpenFiles = openFiles.length > 0 ? openFiles : [activeFile];
 
-  const appendConsole = (kind: ConsoleLine['kind'], text: string) => {
+  const appendConsole = useCallback((kind: ConsoleLine['kind'], text: string) => {
     if (!text) return;
     setConsoleLines((prev) => {
       const next = [...prev, { id: createId('con'), kind, text, timestamp: Date.now() }];
       return next.length > 1200 ? next.slice(-1000) : next;
     });
-  };
+  }, []);
+
+  const showPopup = useCallback((message: string) => {
+    setPopupToast(message);
+    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
+    popupTimerRef.current = setTimeout(() => setPopupToast(null), 3600);
+  }, []);
+
+  const handleDeviceAction = useCallback(
+    async (action: DeviceAction): Promise<unknown> => {
+      switch (action.kind) {
+        case 'TTS_INIT':
+          initSpeechSynthesis();
+          return undefined;
+        case 'TTS_SPEAK':
+          setDevice((prev) => ({ ...prev, ttsSpeaking: action.text }));
+          await speakText(action.text, action.wait);
+          setDevice((prev) => ({ ...prev, ttsSpeaking: null }));
+          return undefined;
+        case 'TTS_STOP':
+          stopSpeechSynthesis();
+          setDevice((prev) => ({ ...prev, ttsSpeaking: null }));
+          return undefined;
+        case 'TONE':
+          setDevice((prev) => ({ ...prev, lastTone: { freq: action.freq, dur: action.durationMs } }));
+          await playTone(action.freq, action.durationMs);
+          return undefined;
+        case 'VIBRATE':
+          vibrateDevice(action.durationMs);
+          setDevice((prev) => ({ ...prev, vibrating: true }));
+          setTimeout(() => setDevice((prev) => ({ ...prev, vibrating: false })), Math.min(1500, action.durationMs));
+          return undefined;
+        case 'POPUP':
+          showPopup(action.message);
+          return undefined;
+        case 'CLIPBOARD_PUT':
+          await copyToClipboard(action.text);
+          setDevice((prev) => ({ ...prev, clipboardText: action.text }));
+          return undefined;
+        case 'CLS':
+          setConsoleLines([]);
+          return undefined;
+        case 'KB_SHOW':
+          setDevice((prev) => ({ ...prev, kbActive: true }));
+          setConsoleTabOverride('device');
+          return undefined;
+        case 'WAKELOCK':
+          return undefined;
+        case 'DIALOG_MESSAGE':
+          return new Promise<number>((resolve) => {
+            setActiveDialog({
+              title: action.title,
+              message: action.message,
+              buttons: action.buttons,
+              resolve,
+            });
+          });
+        case 'GR_OPEN':
+          setDevice((prev) => ({ ...prev, grActive: true }));
+          setConsoleTabOverride('device');
+          return undefined;
+        case 'GR_RENDER':
+          setDevice((prev) => ({ ...prev, grActive: true, scene: action.scene }));
+          return undefined;
+        case 'GR_CLOSE':
+          setDevice((prev) => ({ ...prev, grActive: false, scene: null }));
+          return undefined;
+        case 'SENSORS_OPEN':
+          setDevice((prev) => ({ ...prev, sensorsActive: true }));
+          setConsoleTabOverride('device');
+          return undefined;
+        case 'SENSORS_CLOSE':
+          setDevice((prev) => ({ ...prev, sensorsActive: false }));
+          return undefined;
+        case 'GPS_OPEN':
+          setDevice((prev) => ({ ...prev, gpsActive: true }));
+          setConsoleTabOverride('device');
+          return undefined;
+        case 'GPS_CLOSE':
+          setDevice((prev) => ({ ...prev, gpsActive: false }));
+          return undefined;
+        case 'SMS_SEND':
+          setDevice((prev) => ({
+            ...prev,
+            smsActive: true,
+            smsLogs: [
+              {
+                id: createId('sms'),
+                direction: 'out' as const,
+                number: action.number,
+                text: action.message,
+                timestamp: Date.now(),
+              },
+              ...prev.smsLogs,
+            ].slice(0, 20),
+          }));
+          setConsoleTabOverride('device');
+          return undefined;
+        case 'SMS_RCV_INIT':
+          setDevice((prev) => ({ ...prev, smsActive: true }));
+          setConsoleTabOverride('device');
+          return undefined;
+        case 'PHONE_CALL':
+          showPopup(`Alerta de chamada simulada para ${action.number}`);
+          setDevice((prev) => ({
+            ...prev,
+            smsActive: true,
+            smsLogs: [
+              {
+                id: createId('call'),
+                direction: 'call' as const,
+                number: action.number,
+                text: 'Chamada de alerta disparada (simulada com seguranca)',
+                timestamp: Date.now(),
+              },
+              ...prev.smsLogs,
+            ].slice(0, 20),
+          }));
+          setConsoleTabOverride('device');
+          return undefined;
+      }
+    },
+    [showPopup]
+  );
+
+  const handleTouchChange = useCallback((touched: boolean, x: number, y: number) => {
+    setDevice((prev) => ({ ...prev, live: { ...prev.live, touch: { touched, x, y } } }));
+    activeRunRef.current?.syncDeviceState({ touch: { touched, x, y } });
+  }, []);
+
+  const handleAccelChange = useCallback((x: number, y: number, z: number) => {
+    setDevice((prev) => ({
+      ...prev,
+      live: { ...prev.live, sensors: { ...prev.live.sensors, accel: { x, y, z } } },
+    }));
+    activeRunRef.current?.syncDeviceState({ sensors: { accel: { x, y, z } } });
+  }, []);
+
+  const handleGpsChange = useCallback((latitude: number, longitude: number) => {
+    setDevice((prev) => ({
+      ...prev,
+      live: { ...prev.live, gps: { ...prev.live.gps, latitude, longitude } },
+    }));
+    activeRunRef.current?.syncDeviceState({ gps: { latitude, longitude } });
+  }, []);
+
+  const handleSendKey = useCallback((key: string) => {
+    activeRunRef.current?.syncDeviceState({ pushKey: key });
+  }, []);
+
+  const handleSimulateIncomingSms = useCallback((number: string, body: string) => {
+    const formatted = `SMS from +55${number} :${body}`;
+    setDevice((prev) => ({
+      ...prev,
+      smsActive: true,
+      smsLogs: [
+        {
+          id: createId('sms'),
+          direction: 'in' as const,
+          number,
+          text: body,
+          timestamp: Date.now(),
+        },
+        ...prev.smsLogs,
+      ].slice(0, 20),
+    }));
+    activeRunRef.current?.syncDeviceState({ pushSms: formatted });
+  }, []);
 
   const handleInstallPwa = async () => {
     if (!installPrompt) return;
@@ -167,6 +402,11 @@ export function App() {
     setDiagnostics([]);
     setIsRunning(true);
     setLastDurationMs(null);
+    setActiveDialog(null);
+    setDevice((prev) => ({
+      ...createInitialDeviceUi(),
+      live: { ...prev.live, touch: { touched: false, x: 0, y: 0 }, keyQueue: [], smsInbox: [] },
+    }));
 
     const spec = LANGUAGES[activeFile.language];
     const effectiveMode: RuntimeMode =
@@ -176,9 +416,14 @@ export function App() {
         ? 'local-native-bridge'
         : 'offline-browser';
 
+    const dialectNote =
+      activeFile.language === 'basic'
+        ? ` [${basicDialect === 'hybrid' ? 'Hibrido PC+Android' : basicDialect === 'rfo-android' ? 'RFO Android' : 'Classico PC'}]`
+        : '';
+
     appendConsole(
       'system',
-      `[RUN] ${activeFile.name} • ${spec.name} • ${
+      `[RUN] ${activeFile.name} • ${spec.name}${dialectNote} • ${
         effectiveMode === 'local-native-bridge' ? spec.nativeEngineName : spec.offlineEngineName
       }`
     );
@@ -194,6 +439,7 @@ export function App() {
         fileName: activeFile.name,
         stdinLines,
         runtimeMode: effectiveMode,
+        basicDialect,
       },
       {
         onStdout: (t) => appendConsole('stdout', t),
@@ -205,15 +451,25 @@ export function App() {
       (waiting, prompt) => {
         setWaitingForStdin(waiting);
         setStdinPrompt(prompt);
-      }
+      },
+      handleDeviceAction
     );
     activeRunRef.current = controller;
+
+    // Push current virtual sensor/GPS positions to the fresh worker immediately
+    controller.syncDeviceState({
+      sensors: device.live.sensors,
+      gps: device.live.gps,
+      screen: device.live.screen,
+    });
 
     const result = await controller.promise;
     activeRunRef.current = null;
     setIsRunning(false);
     setWaitingForStdin(false);
     setStdinPrompt('');
+    setActiveDialog(null);
+    setDevice((prev) => ({ ...prev, ttsSpeaking: null, vibrating: false }));
     setLastDurationMs(result.durationMs);
     setDiagnostics(result.diagnostics);
 
@@ -253,10 +509,13 @@ export function App() {
   };
 
   const handleStopExecution = () => {
+    stopSpeechSynthesis();
+    setActiveDialog(null);
     activeRunRef.current?.stop();
     orchestratorRef.current?.stop();
     setIsRunning(false);
     setWaitingForStdin(false);
+    setDevice((prev) => ({ ...prev, ttsSpeaking: null, vibrating: false }));
   };
 
   const handleSubmitStdin = (value: string) => {
@@ -360,6 +619,7 @@ export function App() {
           fileName: `${lessonId}${LANGUAGES[language].extension}`,
           stdinLines: sampleStdin ? sampleStdin.split('\n') : [],
           runtimeMode: 'offline-browser',
+          basicDialect: 'hybrid',
         },
         {
           onStdout: (t) => {
@@ -455,9 +715,14 @@ export function App() {
             lastDurationMs={lastDurationMs}
             executionHistory={workspace.executionHistory}
             runtimeMode={runtimeMode}
+            basicDialect={basicDialect}
             bridge={bridge}
             lastSavedAt={lastSavedAt}
+            device={device}
+            consoleTabOverride={consoleTabOverride}
+            onClearConsoleTabOverride={() => setConsoleTabOverride(null)}
             onRuntimeModeChange={setRuntimeMode}
+            onBasicDialectChange={setBasicDialect}
             onSelectProject={handleSelectProject}
             onNewProjectModal={() => setShowNewProjectModal(true)}
             onRenameProject={(id, name) => setWorkspace((prev) => renameProject(prev, id, name))}
@@ -497,6 +762,11 @@ export function App() {
             }
             onPrequeuedStdinChange={setPrequeuedStdin}
             onSubmitStdin={handleSubmitStdin}
+            onTouchChange={handleTouchChange}
+            onAccelChange={handleAccelChange}
+            onGpsChange={handleGpsChange}
+            onSendKey={handleSendKey}
+            onSimulateIncomingSms={handleSimulateIncomingSms}
             onRun={handleRunActiveFile}
             onStop={handleStopExecution}
             onClearConsole={() => setConsoleLines([])}
@@ -511,6 +781,39 @@ export function App() {
           />
         )}
       </main>
+
+      {/* Toast para comando RFO BASIC! POPUP */}
+      {popupToast && (
+        <div className="popup-toast" role="status" aria-live="polite">
+          {popupToast}
+        </div>
+      )}
+
+      {/* Modal para comando RFO BASIC! DIALOG.MESSAGE */}
+      {activeDialog && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={activeDialog.title}>
+          <div className="modal-card">
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 850 }}>{activeDialog.title}</h2>
+            <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)' }}>{activeDialog.message}</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+              {activeDialog.buttons.map((label, idx) => (
+                <button
+                  key={`${label}_${idx}`}
+                  type="button"
+                  className={`btn ${idx === activeDialog.buttons.length - 1 ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    const resolver = activeDialog.resolve;
+                    setActiveDialog(null);
+                    resolver(idx + 1);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showNewProjectModal && (
         <div

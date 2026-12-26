@@ -56,30 +56,41 @@ interface CodeEditorProps {
 
 const BASIC_KEYWORDS = new Set([
   'PRINT', 'INPUT', 'LET', 'DIM', 'IF', 'THEN', 'ELSE', 'ELSEIF', 'ENDIF', 'END',
-  'FOR', 'TO', 'STEP', 'NEXT', 'WHILE', 'WEND', 'DO', 'LOOP', 'UNTIL', 'SELECT',
-  'CASE', 'SUB', 'FUNCTION', 'RETURN', 'GOSUB', 'GOTO', 'REM', 'AND', 'OR', 'NOT',
-  'MOD', 'TRUE', 'FALSE', 'EXIT', 'SWAP', 'CONST', 'AS', 'INTEGER', 'STRING', 'DOUBLE',
+  'FOR', 'TO', 'STEP', 'NEXT', 'WHILE', 'WEND', 'REPEAT', 'DO', 'LOOP', 'UNTIL', 'SELECT',
+  'CASE', 'SUB', 'FUNCTION', 'FN.DEF', 'FN.END', 'FN.RTN', 'RETURN', 'GOSUB', 'GOTO',
+  'REM', 'AND', 'OR', 'NOT', 'MOD', 'TRUE', 'FALSE', 'EXIT', 'SWAP', 'CONST', 'AS',
+  'INTEGER', 'STRING', 'DOUBLE', 'PAUSE', 'CLS', 'TONE', 'VIBRATE', 'POPUP', 'WAKELOCK',
+  'HOME', 'INKEY$', 'KB.SHOW', 'TTS.INIT', 'TTS.SPEAK', 'TTS.STOP', 'DIALOG.MESSAGE',
+  'CLIPBOARD.PUT', 'ARRAY.LENGTH', 'GR.OPEN', 'GR.COLOR', 'GR.SET.STROKE', 'GR.ORIENTATION',
+  'GR.SCREEN', 'GR.POINT', 'GR.CIRCLE', 'GR.LINE', 'GR.RECT', 'GR.TEXT.DRAW', 'GR.TEXT.SIZE',
+  'GR.HIDE', 'GR.SHOW', 'GR.TOUCH', 'GR.RENDER', 'GR.CLS', 'GR.CLOSE', 'SENSORS.LIST',
+  'SENSORS.OPEN', 'SENSORS.READ', 'SENSORS.CLOSE', 'GPS.OPEN', 'GPS.LATITUDE', 'GPS.LONGITUDE',
+  'GPS.SPEED', 'GPS.CLOSE', 'SMS.SEND', 'SMS.RCV.INIT', 'SMS.RCV.NEXT', 'PHONE.CALL',
 ]);
 
 const BASIC_BUILTINS = new Set([
-  'LEN', 'LEFT$', 'RIGHT$', 'MID$', 'UCASE$', 'LCASE$', 'STR$', 'VAL', 'ASC', 'CHR$',
-  'ABS', 'INT', 'SQR', 'SIN', 'COS', 'TAN', 'LOG', 'RND', 'POW', 'MIN', 'MAX', 'ROUND', 'TAB',
+  'LEN', 'LEFT$', 'RIGHT$', 'MID$', 'UCASE$', 'UPPER$', 'LCASE$', 'LOWER$', 'TRIM$',
+  'STR$', 'VAL', 'ASC', 'ASCII', 'CHR$', 'ENCODE$', 'DECODE$', 'INSTR', 'IS_IN',
+  'ABS', 'INT', 'FLOOR', 'CEIL', 'FIX', 'SQR', 'SQRT', 'SIN', 'COS', 'TAN', 'LOG',
+  'EXP', 'RND', 'CLOCK', 'POW', 'MIN', 'MAX', 'ROUND', 'TAB',
 ]);
 
 const basicStreamLanguage = StreamLanguage.define({
   token(stream) {
     if (stream.eatSpace()) return null;
     if (stream.match(/^'.*/)) return 'comment';
+    if (stream.match(/^%.*/)) return 'comment';
+    if (stream.match(/^!!.*/)) return 'comment';
     if (stream.match(/^REM\b.*/i)) return 'comment';
-    if (stream.match(/^"(?:[^"\\]|\\.)*"?/)) return 'string';
+    if (stream.match(/^["\u201C](?:[^"\u201D\\]|\\.)*["\u201D]?/)) return 'string';
     if (stream.match(/^\d+(\.\d+)?/)) return 'number';
-    if (stream.match(/^[A-Za-z_][A-Za-z0-9_]*\$?/)) {
+    if (stream.match(/^[A-Za-z_][A-Za-z0-9_.]*\$?/)) {
       const word = stream.current().toUpperCase();
       if (BASIC_KEYWORDS.has(word)) return 'keyword';
       if (BASIC_BUILTINS.has(word)) return 'variableName.standard';
       return 'variableName';
     }
-    if (stream.match(/^(<=|>=|<>|[+\-*/^=<>(),;:])/)) return 'operator';
+    if (stream.match(/^(<=|>=|<>|!=|&&|\|\||[+\-*/^=<>&|!(),;:\[\]])/)) return 'operator';
     stream.next();
     return null;
   },
@@ -88,6 +99,9 @@ const basicStreamLanguage = StreamLanguage.define({
 const BASIC_COMPLETIONS = [
   ...Array.from(BASIC_KEYWORDS).map((k) => ({ label: k, type: 'keyword' })),
   ...Array.from(BASIC_BUILTINS).map((b) => ({ label: `${b}(`, type: 'function', info: 'Funcao nativa BASIC' })),
+  { label: 'tts.init\ntts.speak "Ola, Theodoro!"\ntts.stop', displayLabel: 'tts.init / tts.speak', type: 'snippet' },
+  { label: 'gr.open 255, 0, 0, 0\ngr.color 255, 255, 255, 255\ngr.render', displayLabel: 'gr.open ... gr.render', type: 'snippet' },
+  { label: 'do\n  \nuntil 0', displayLabel: 'do ... until 0 (RFO)', type: 'snippet' },
   { label: 'FOR i = 1 TO 10\n  PRINT i\nNEXT i', displayLabel: 'FOR ... NEXT', type: 'snippet' },
   { label: 'IF condicao THEN\n  PRINT "OK"\nEND IF', displayLabel: 'IF ... END IF', type: 'snippet' },
   { label: 'FUNCTION Nome(x)\n  Nome = x\nEND FUNCTION', displayLabel: 'FUNCTION ... END FUNCTION', type: 'snippet' },

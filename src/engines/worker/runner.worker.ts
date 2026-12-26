@@ -5,12 +5,21 @@ import { runCppOrCCode } from '../cpp/cppEngine';
 import { runJavaCode } from '../java/javaEngine';
 import { runJavaScriptCode } from '../javascript/jsEngine';
 import { runPythonCode } from '../python/pythonEngine';
-import type { EngineCallbacks, WorkerInMessage, WorkerOutMessage } from '../types';
+import {
+  createDefaultDeviceLiveState,
+  type DeviceAction,
+  type DeviceLiveState,
+  type EngineCallbacks,
+  type WorkerInMessage,
+  type WorkerOutMessage,
+} from '../types';
 
 const ctx: DedicatedWorkerGlobalScope = self as unknown as DedicatedWorkerGlobalScope;
 
-// Pending async stdin resolvers (used by BASIC and Java VM)
 const pendingStdin = new Map<string, (value: string) => void>();
+const pendingDeviceActions = new Map<string, (value: unknown) => void>();
+const deviceState: DeviceLiveState = createDefaultDeviceLiveState();
+let actionSeq = 0;
 
 function post(msg: WorkerOutMessage): void {
   ctx.postMessage(msg);
@@ -18,14 +27,13 @@ function post(msg: WorkerOutMessage): void {
 
 function createSabReader(runId: string, sab?: SharedArrayBuffer) {
   if (!sab || typeof Atomics === 'undefined') return undefined;
-  const ctrl = new Int32Array(sab, 0, 2); // [0] = state (0 idle, 1 ready), [1] = byteLength
+  const ctrl = new Int32Array(sab, 0, 2);
   const dataBytes = new Uint8Array(sab, 8);
   const decoder = new TextDecoder();
 
   return (prompt: string): string | null => {
     Atomics.store(ctrl, 0, 0);
     post({ type: 'STDIN_REQUEST', runId, prompt, syncViaSab: true });
-    // Block worker cleanly until UI writes response and notifies
     const status = Atomics.wait(ctrl, 0, 0, 120_000);
     if (status === 'timed-out') return null;
     const len = Atomics.load(ctrl, 1);
@@ -33,6 +41,14 @@ function createSabReader(runId: string, sab?: SharedArrayBuffer) {
     copy.set(dataBytes.subarray(0, len));
     return decoder.decode(copy);
   };
+}
+
+function actionNeedsReply(action: DeviceAction): boolean {
+  return (
+    action.kind === 'TTS_SPEAK' ||
+    action.kind === 'DIALOG_MESSAGE' ||
+    action.kind === 'TONE'
+  );
 }
 
 ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
@@ -47,9 +63,47 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
     return;
   }
 
+  if (msg.type === 'DEVICE_ACTION_REPLY') {
+    const resolver = pendingDeviceActions.get(msg.actionId);
+    if (resolver) {
+      pendingDeviceActions.delete(msg.actionId);
+      resolver(msg.value);
+    }
+    return;
+  }
+
+  if (msg.type === 'DEVICE_STATE_SYNC') {
+    const { patch } = msg;
+    if (patch.touch) deviceState.touch = { ...patch.touch };
+    if (patch.screen) deviceState.screen = { ...patch.screen };
+    if (patch.sensors) {
+      deviceState.sensors = {
+        ...deviceState.sensors,
+        ...patch.sensors,
+        accel: patch.sensors.accel ? { ...patch.sensors.accel } : deviceState.sensors.accel,
+      };
+    }
+    if (patch.gps) {
+      deviceState.gps = { ...deviceState.gps, ...patch.gps };
+    }
+    if (patch.pushKey !== undefined) {
+      deviceState.keyQueue.push(patch.pushKey);
+      if (deviceState.keyQueue.length > 64) deviceState.keyQueue.shift();
+    }
+    if (patch.pushSms !== undefined) {
+      deviceState.smsInbox.push(patch.pushSms);
+      if (deviceState.smsInbox.length > 32) deviceState.smsInbox.shift();
+    }
+    return;
+  }
+
   if (msg.type === 'RUN') {
-    const { runId, language, code, stdinLines, limits, sab, baseUrl } = msg;
+    const { runId, language, code, stdinLines, limits, sab, baseUrl, basicDialect } = msg;
     const queue = [...stdinLines];
+    // Reset volatile queues on new run
+    deviceState.keyQueue = [];
+    deviceState.smsInbox = [];
+    deviceState.touch = { touched: false, x: 0, y: 0 };
 
     const callbacks: EngineCallbacks = {
       onStdout: (text) => post({ type: 'STDOUT', runId, text }),
@@ -65,6 +119,21 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
           post({ type: 'STDIN_REQUEST', runId, prompt, syncViaSab: false });
         });
       },
+      onDeviceAction: (action: DeviceAction) => {
+        const actionId = `act_${++actionSeq}`;
+        const expectsReply = actionNeedsReply(action);
+        if (!expectsReply) {
+          post({ type: 'DEVICE_ACTION', runId, actionId, action, expectsReply: false });
+          return Promise.resolve(undefined);
+        }
+        return new Promise<unknown>((resolve) => {
+          pendingDeviceActions.set(actionId, resolve);
+          post({ type: 'DEVICE_ACTION', runId, actionId, action, expectsReply: true });
+        });
+      },
+      getDeviceState: () => deviceState,
+      consumeKey: () => deviceState.keyQueue.shift() ?? '@',
+      consumeSms: () => deviceState.smsInbox.shift() ?? '@',
     };
 
     const syncRead = createSabReader(runId, sab);
@@ -73,7 +142,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
       let result;
       switch (language) {
         case 'basic':
-          result = await runBasicCode(code, callbacks, limits);
+          result = await runBasicCode(code, callbacks, limits, basicDialect ?? 'hybrid');
           break;
         case 'javascript':
           result = await runJavaScriptCode(code, stdinLines, callbacks, limits, syncRead);

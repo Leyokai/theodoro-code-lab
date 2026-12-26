@@ -28,7 +28,7 @@ Todas as linguagens anunciadas executam código real localmente — nenhuma é s
 
 | Linguagem | Extensão | Engine Offline Padrão (Web Worker) | Classificação | Ponte Local Opcional (Desktop) |
 |---|---|---|---|---|
-| **BASIC** | `.bas` | Theodoro BASIC Engine (AST/VM TS) | Interpretada (local/offline) | — |
+| **BASIC** | `.bas` | Theodoro BASIC Híbrido (PC + RFO BASIC! Android: TTS, GR.*, Sensores, GPS, Áudio, SMS simulado) | Interpretada (local/offline) | — |
 | **Python** | `.py` | MicroPython WebAssembly (`micropython.wasm`) | Executada em WebAssembly (local/offline) | CPython 3 nativo |
 | **JavaScript** | `.js` | QuickJS WebAssembly (`quickjs-emscripten`) | Máquina Virtual WASM sandboxed (local/offline) | — |
 | **Java** | `.java` | Theodoro Java VM (AST/VM TS) | Máquina Virtual educacional (local/offline) | **OpenJDK 21 (`javac` + `java`)** compilado |

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { LANGUAGES } from '../data/languages';
 import type {
+  BasicDialect,
   BridgeCapabilities,
   ConsoleLine,
   Diagnostic,
@@ -27,6 +28,7 @@ import type {
 } from '../types/lab';
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor';
 import { ConsolePanel } from './ConsolePanel';
+import type { DeviceUiState } from './DevicePanel';
 import { MobileAuxKeyboard } from './MobileAuxKeyboard';
 import { ProjectSidebar } from './ProjectSidebar';
 
@@ -45,9 +47,14 @@ interface IdeWorkspaceProps {
   lastDurationMs: number | null;
   executionHistory: ExecutionHistoryEntry[];
   runtimeMode: RuntimeMode;
+  basicDialect: BasicDialect;
   bridge: BridgeCapabilities;
   lastSavedAt: number | null;
+  device: DeviceUiState;
+  consoleTabOverride: 'terminal' | 'device' | 'history' | null;
+  onClearConsoleTabOverride: () => void;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
+  onBasicDialectChange: (dialect: BasicDialect) => void;
   onSelectProject: (projectId: string) => void;
   onNewProjectModal: () => void;
   onRenameProject: (projectId: string, name: string) => void;
@@ -65,6 +72,11 @@ interface IdeWorkspaceProps {
   onChangeCode: (nextCode: string) => void;
   onPrequeuedStdinChange: (value: string) => void;
   onSubmitStdin: (value: string) => void;
+  onTouchChange: (touched: boolean, x: number, y: number) => void;
+  onAccelChange: (x: number, y: number, z: number) => void;
+  onGpsChange: (lat: number, lon: number) => void;
+  onSendKey: (key: string) => void;
+  onSimulateIncomingSms: (number: string, body: string) => void;
   onRun: () => void;
   onStop: () => void;
   onClearConsole: () => void;
@@ -85,9 +97,14 @@ export function IdeWorkspace({
   lastDurationMs,
   executionHistory,
   runtimeMode,
+  basicDialect,
   bridge,
   lastSavedAt,
+  device,
+  consoleTabOverride,
+  onClearConsoleTabOverride,
   onRuntimeModeChange,
+  onBasicDialectChange,
   onSelectProject,
   onNewProjectModal,
   onRenameProject,
@@ -105,6 +122,11 @@ export function IdeWorkspace({
   onChangeCode,
   onPrequeuedStdinChange,
   onSubmitStdin,
+  onTouchChange,
+  onAccelChange,
+  onGpsChange,
+  onSendKey,
+  onSimulateIncomingSms,
   onRun,
   onStop,
   onClearConsole,
@@ -177,6 +199,21 @@ export function IdeWorkspace({
         </div>
 
         <div className="ide-toolbar-right">
+          {activeFile.language === 'basic' && (
+            <select
+              className="select-control"
+              style={{ minHeight: 32, fontSize: '0.76rem' }}
+              value={basicDialect}
+              onChange={(e) => onBasicDialectChange(e.target.value as BasicDialect)}
+              title="Dialeto BASIC (PC + Android RFO)"
+              aria-label="Dialeto BASIC"
+            >
+              <option value="hybrid">BASIC: Hibrido (PC + Android)</option>
+              <option value="rfo-android">BASIC!: RFO Android (Livro)</option>
+              <option value="classic-pc">BASIC: Classico (PC)</option>
+            </select>
+          )}
+
           {nativeSupported && (
             <select
               className="select-control"
@@ -352,8 +389,16 @@ export function IdeWorkspace({
           prequeuedStdin={prequeuedStdin}
           lastDurationMs={lastDurationMs}
           history={executionHistory}
+          device={device}
+          activeTabOverride={consoleTabOverride}
+          onClearTabOverride={onClearConsoleTabOverride}
           onPrequeuedStdinChange={onPrequeuedStdinChange}
           onSubmitStdin={onSubmitStdin}
+          onTouchChange={onTouchChange}
+          onAccelChange={onAccelChange}
+          onGpsChange={onGpsChange}
+          onSendKey={onSendKey}
+          onSimulateIncomingSms={onSimulateIncomingSms}
           onClear={onClearConsole}
           onStop={onStop}
         />

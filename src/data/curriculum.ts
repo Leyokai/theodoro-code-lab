@@ -476,6 +476,31 @@ int main() {
 
 export const DEMO_PROJECTS: DemoProjectSpec[] = [
   {
+    id: 'demo_basic_rfo_android',
+    title: 'Assistente Falante + Grafico (BASIC! Android/PC)',
+    description: 'Demonstra TTS (voz real), som musical (tone), popup e circulo no Canvas 2D (gr.*) compativeis com Android e PC.',
+    language: 'basic',
+    fileName: 'assistente_rfo.bas',
+    code: `% Exemplo original compativel com BASIC! (Android) e PC
+tts.init
+tts.speak "Ola! Laboratorio Theodoro pronto para falar e desenhar."
+tone 528, 180
+tone 660, 180
+tone 784, 240
+popup ("Voz e grafico acionados com sucesso!")
+
+gr.open 255, 10, 18, 36
+gr.screen w, h
+gr.color 255, 56, 189, 248
+gr.circle c1, w / 2, h / 2, 70
+gr.color 255, 245, 158, 11
+gr.text.size 22
+gr.text.draw t1, 55, 80, "THEODORO LAB!"
+gr.render
+tts.stop
+`,
+  },
+  {
     id: 'demo_basic_cipher',
     title: 'Codificador de Cesar (BASIC)',
     description: 'Criptografa uma palavra deslocando letras com ASC e CHR$.',

@@ -2,6 +2,21 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-26
+
+### Adicionado
+- **BASIC Híbrido (PC + RFO BASIC! Android):** Upgrade completo da `Theodoro BASIC Engine` para executar de forma nativa tanto código clássico de PC (`QBasic`/`SmallBASIC`) quanto código **RFO BASIC! 1.91 (BASIC! da Mougino)** usado em toda a Parte 1 de *Meu Primeiro Livro de Programação*.
+- **Seletor de Dialeto BASIC na IDE:** `Híbrido (PC + Android)` *(padrão)*, `RFO Android (Livro)` e `Clássico (PC)`, além de destaque de sintaxe e autocomplete para todos os comandos com ponto.
+- **Device Capabilities Bridge (Android Real + Bancada Virtual no PC):**
+  - **Voz (`tts.init`, `tts.speak`, `tts.stop`)** via Web Speech API em PT-BR no Android e no PC.
+  - **Áudio & Háptica (`tone`, `vibrate`, `pause`)** via Web Audio API + `navigator.vibrate`.
+  - **Gráficos 2D e Toque (`gr.open`, `gr.screen`, `gr.color`, `gr.set.stroke`, `gr.point`, `gr.circle`, `gr.line`, `gr.rect`, `gr.text.draw`, `gr.hide`, `gr.show`, `gr.touch`, `gr.render`, `gr.cls`, `gr.close`)** em Canvas 2D interativo (toque + mouse).
+  - **Sensores (`sensors.list`, `sensors.open`, `sensors.read`, `sensors.close`, `array.length`)** com `DeviceMotionEvent` real no Android + **Simulador de Sensores (presets + sliders X/Y/Z)** no PC.
+  - **GPS (`gps.open`, `gps.latitude`, `gps.longitude`, `gps.speed`, `gps.close`)** com Geolocation real + **GPS Virtual** com controles N/S/L/O para uso indoor e PC.
+  - **Interface & Simulação Segura (`dialog.message`, `popup`, `clipboard.put`, `kb.show`, `inkey$`, `cls`, `wakelock`, `sms.send`, `sms.rcv.init`, `sms.rcv.next`, `phone.call`, `encode$`, `decode$`, `ascii`, `trim$` 2 args, `floor`, `clock`)**.
+  - **Sintaxe RFO completa:** `do ... until <cond>` (sem `loop`), `while ... repeat`, `if ... endif` sem `then` obrigatório, operadores `&`/`|`/`!`, comentários `%`/`!!`, vetores `s$[i]` e normalização automática de aspas tipográficas (`“ ”`).
+- **Suíte de Testes v1.1 (`tests/basic_rfo_android.test.ts`):** +8 suítes completas elevando o total automatizado para **120 / 120 PASS**.
+
 ## [1.0.0] - 2026-12-25
 
 ### Adicionado

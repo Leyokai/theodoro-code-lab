@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Terminal, History, Trash2, Send, Square, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  Terminal,
+  History,
+  Trash2,
+  Send,
+  Square,
+  Clock,
+  AlertTriangle,
+  CheckCircle2,
+  Smartphone,
+} from 'lucide-react';
 import { LANGUAGES } from '../data/languages';
 import type { ConsoleLine, ExecutionHistoryEntry } from '../types/lab';
+import { DevicePanel, type DeviceUiState } from './DevicePanel';
 
 interface ConsolePanelProps {
   lines: ConsoleLine[];
@@ -11,8 +22,16 @@ interface ConsolePanelProps {
   prequeuedStdin: string;
   lastDurationMs: number | null;
   history: ExecutionHistoryEntry[];
+  device: DeviceUiState;
+  activeTabOverride?: 'terminal' | 'device' | 'history' | null;
+  onClearTabOverride?: () => void;
   onPrequeuedStdinChange: (value: string) => void;
   onSubmitStdin: (value: string) => void;
+  onTouchChange: (touched: boolean, x: number, y: number) => void;
+  onAccelChange: (x: number, y: number, z: number) => void;
+  onGpsChange: (lat: number, lon: number) => void;
+  onSendKey: (key: string) => void;
+  onSimulateIncomingSms: (number: string, body: string) => void;
   onClear: () => void;
   onStop: () => void;
 }
@@ -25,16 +44,31 @@ export function ConsolePanel({
   prequeuedStdin,
   lastDurationMs,
   history,
+  device,
+  activeTabOverride,
+  onClearTabOverride,
   onPrequeuedStdinChange,
   onSubmitStdin,
+  onTouchChange,
+  onAccelChange,
+  onGpsChange,
+  onSendKey,
+  onSimulateIncomingSms,
   onClear,
   onStop,
 }: ConsolePanelProps) {
-  const [tab, setTab] = useState<'terminal' | 'history'>('terminal');
+  const [tab, setTab] = useState<'terminal' | 'device' | 'history'>('terminal');
   const [stdinValue, setStdinValue] = useState('');
   const [showPrequeue, setShowPrequeue] = useState(false);
   const outputEndRef = useRef<HTMLDivElement | null>(null);
   const stdinInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (activeTabOverride) {
+      setTab(activeTabOverride);
+      onClearTabOverride?.();
+    }
+  }, [activeTabOverride, onClearTabOverride]);
 
   useEffect(() => {
     outputEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -53,6 +87,14 @@ export function ConsolePanel({
     setStdinValue('');
   };
 
+  const deviceHot =
+    device.grActive ||
+    device.sensorsActive ||
+    device.gpsActive ||
+    device.kbActive ||
+    device.smsActive ||
+    Boolean(device.ttsSpeaking);
+
   return (
     <aside className="console-pane" aria-label="Console de Execucao">
       <div className="console-head">
@@ -62,16 +104,24 @@ export function ConsolePanel({
             className={`console-tab ${tab === 'terminal' ? 'active' : ''}`}
             onClick={() => setTab('terminal')}
           >
-            <Terminal size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            <Terminal size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
             Console
+          </button>
+          <button
+            type="button"
+            className={`console-tab ${tab === 'device' ? 'active' : ''}`}
+            onClick={() => setTab('device')}
+          >
+            <Smartphone size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            Dispositivo{deviceHot ? ' •' : ''}
           </button>
           <button
             type="button"
             className={`console-tab ${tab === 'history' ? 'active' : ''}`}
             onClick={() => setTab('history')}
           >
-            <History size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-            Historico ({history.length})
+            <History size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            ({history.length})
           </button>
         </div>
 
@@ -166,6 +216,16 @@ export function ConsolePanel({
             )}
           </div>
         </>
+      ) : tab === 'device' ? (
+        <DevicePanel
+          device={device}
+          isRunning={isRunning}
+          onTouchChange={onTouchChange}
+          onAccelChange={onAccelChange}
+          onGpsChange={onGpsChange}
+          onSendKey={onSendKey}
+          onSimulateIncomingSms={onSimulateIncomingSms}
+        />
       ) : (
         <div className="history-list">
           {history.length === 0 ? (

@@ -1,4 +1,5 @@
 export type LanguageId = 'basic' | 'python' | 'javascript' | 'java' | 'c' | 'cpp';
+export type BasicDialect = 'hybrid' | 'rfo-android' | 'classic-pc';
 
 export type ExecutionCategory =
   | 'interpreted-local'

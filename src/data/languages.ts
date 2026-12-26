@@ -11,10 +11,10 @@ export const LANGUAGES: Record<LanguageId, LanguageSpec> = {
     accentSoft: 'rgba(245, 158, 11, 0.14)',
     category: 'interpreted-local',
     categoryLabel: 'Interpretada (Local / Offline)',
-    offlineEngineName: 'Theodoro BASIC Engine (AST/VM)',
+    offlineEngineName: 'Theodoro BASIC Híbrido (PC + RFO Android)',
     license: 'MIT',
-    summary: 'BASIC clássico e estruturado (estilo SmallBASIC/QBasic) com INPUT interativo, DIM, FOR/WHILE e SUB/FUNCTION.',
-    auxKeys: ['PRINT ', 'INPUT ', 'IF ', 'THEN', 'END IF', 'FOR ', 'NEXT', 'DIM ', '()', '""', '=', '<>', '<=', '>='],
+    summary: 'BASIC híbrido compatível com PC (QBasic/SmallBASIC) e Android (RFO BASIC! / livro de programação: TTS, gráficos GR.*, sensores, GPS, áudio e diálogos).',
+    auxKeys: ['PRINT ', 'INPUT ', 'tts.speak ', 'pause ', 'IF ', 'THEN', 'ENDIF', 'DO', 'UNTIL 0', 'FOR ', 'NEXT', 'gr.open ', '()', '[]', '""', '='],
     starterCode: `' THEODORO CODE LAB — Bem-vindo ao BASIC!
 PRINT "=== THEODORO CODE LAB (BASIC) ==="
 INPUT "Qual e o seu nome? ", nome$

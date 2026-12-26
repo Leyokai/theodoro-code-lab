@@ -1,4 +1,4 @@
-const CACHE_NAME = 'theodoro-code-lab-v1.0.1';
+const CACHE_NAME = 'theodoro-code-lab-v1.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -18,7 +18,7 @@
 | Ponte Local Nativa (`server/local_runner.py` — OpenJDK 21 + CPython 3) | 2 | 2 | 0 | 0 | **PASS** |
 | Build de Produção (`tsc --noEmit` + `vite build`) | 1 | 1 | 0 | 0 | **PASS** |
 | E2E Navegador Real — Desktop (1280×800) & Mobile (390×844) + 6 Web Workers | 11 | 11 | 0 | 0 | **PASS** |
-| Publicação Remota no GitHub (`gh` / push remoto) | 1 | 0 | 0 | 1 | **BLOCKED** *(sem `gh` / autorização de push)* |
+| Publicação Remota no GitHub (`origin/main` + tag `v1.0.0`) | 1 | 1 | 0 | 0 | **PASS** |
 
 **Total automatizado Vitest:** **111 / 111 PASS** (duração ~2,0s–2,3s).
 
@@ -81,6 +81,7 @@ Critérios obrigatórios da Seção 10 validados em `tests/engines.test.ts` e re
 
 ---
 
-## 6. Pendências (BLOCKED)
+## 6. Publicação e Distribuição
 
-- **Publicação Remota no GitHub:** **BLOCKED** — `gh` CLI não está instalado no ambiente e não há autorização explícita para criar/enviar a um repositório remoto externo. O repositório Git local foi totalmente inicializado, auditado (zero segredos), commitado na branch `main` e marcado com a tag `v1.0.0`, pronto para `git remote add origin <url> && git push -u origin main --tags`.
+- **Repositório GitHub:** **PASS** — Publicado em `https://github.com/Leyokai/theodoro-code-lab.git` (branch `main`, tag `v1.0.0`, CI + deploy automático para GitHub Pages em `.github/workflows/deploy-pages.yml`).
+- **Pendências (`BLOCKED`):** Nenhuma.
